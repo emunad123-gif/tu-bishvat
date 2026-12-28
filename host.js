@@ -9,5 +9,5 @@ export function hosting(room=G.makeRoom('',Date.now())){
     const now=Date.now(),pid=String(b?.pid||'');if(!/^[\w-]{16,64}$/.test(pid))throw Error('בקשה לא תקינה');
     if(b.do==='join'){const name=clean(b.name,18);if(!name)throw Error('צריך לכתוב שם');const tok=b.tok===undefined?undefined:/^[\w-]{16}$/.test(b.tok||'')?b.tok:null;G.join(room,pid,{name,fruit:clean(b.fruit,20),tok},now);saved=0}
     else if(!room.players.has(pid))throw Object.assign(Error('צריך להצטרף למשחק'),{gone:true});
-    if(b.do==='start')G.start(room,pid,now);if(b.do==='score')G.score(room,pid,b,now);if(b.do==='answer')G.answer(room,pid,b,now);if(b.do==='face')G.face(room,pid,b,now);
+    if(b.do==='start')G.start(room,pid,now,b.mode);if(b.do==='score')G.score(room,pid,b,now);if(b.do==='answer')G.answer(room,pid,b,now);if(b.do==='face')G.face(room,pid,b,now);
     const v=G.view(room,pid,now);save();return v}}

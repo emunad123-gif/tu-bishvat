@@ -1,6 +1,6 @@
 import {thumbOf} from './faces.js';
 // זיהוי הבעות, ידיים ולייקים, כולו בטלפון. load() מחזירה פונקציה (video, kind), או null כשאי אפשר להפעיל.
-// kind: 'face' => {b, pitch, roll} · 'hands' => {hands} · 'thumb' => {thumb:'up'|'down'|null}
+// kind: 'catch' => {palms:[{x,y,r}]} · 'face' => {b, pitch, roll} · 'hands' => {hands} · 'thumb' => {thumb:'up'|'down'|null}
 export async function load(){
   if(globalThis.__testDetector)return globalThis.__testDetector;
   const V=await import('./ai/vision_bundle.mjs'),base=new URL('ai',import.meta.url).href,files=await V.FilesetResolver.forVisionTasks(base);
@@ -9,6 +9,7 @@ export async function load(){
     thumb=await make(V.GestureRecognizer,'gesture_recognizer',{numHands:2}),pose=await make(V.PoseLandmarker,'pose_landmarker_lite',{numPoses:1});
   let last=0;const time=()=>last=Math.max(last+1,Math.round(performance.now()));
   const det=(v,kind)=>{
+    if(kind==='catch'){const ar=(v.videoWidth||v.width)/(v.videoHeight||v.height);return{palms:thumb.recognizeForVideo(v,time()).landmarks.map(p=>({x:(p[0].x+p[9].x)/2,y:(p[0].y+p[9].y)/2,r:Math.hypot((p[0].x-p[9].x)*ar,p[0].y-p[9].y)}))}}
     if(kind==='thumb'){const r=thumb.recognizeForVideo(v,time()),g=r.gestures.map(x=>x[0]).filter(x=>x&&x.score>.5&&/^Thumb_/.test(x.categoryName)).sort((a,b)=>b.score-a.score)[0];return{thumb:g?g.categoryName==='Thumb_Up'?'up':'down':r.landmarks.map(p=>thumbOf(p,(v.videoWidth||v.width)/(v.videoHeight||v.height))).find(Boolean)??null}}
     if(kind==='hands'){const p=pose.detectForVideo(v,time()).landmarks[0];if(!p)return null;
       // יד אחת מספיקה, כי היד השנייה אולי מחזיקה את הטלפון. היד צריכה להיות מעל הפה

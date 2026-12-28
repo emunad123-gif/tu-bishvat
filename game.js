@@ -7,11 +7,11 @@ export function join(room,pid,{name,fruit,tok},now){
   let p=room.players.get(pid);
   if(!p){if(room.players.size>=80)throw Error('המשחק מלא');p={pid,id:room.players.size+1,score:0,hits:0,faces:0,right:0,ans:null};room.players.set(pid,p);room.host??=pid}
   Object.assign(p,{name,fruit,seen:now});if(tok!==undefined)p.tok=tok;return p}
-export function start(room,pid,now){
+export function start(room,pid,now,mode){
   if(room.host!==pid)throw Error('רק מי שפתחה את המשחק יכולה להתחיל');
   tick(room,now);if(room.phase!=='lobby'&&room.phase!=='final')return;
   for(const p of room.players.values()){p.score=p.hits=p.faces=p.right=0;p.fat=0;p.ans=null}
-  room.seed=crypto.getRandomValues(new Uint32Array(1))[0]>>>1;room.list=drops(room.seed);room.max=best(room.list);room.game++;room.deck??=shuffle(STATEMENTS);room.qs=pick(room.deck,room.game);room.qi=0;room.phase='intro';room.start=now;room.end=now+INTRO*1000}
+  room.seed=crypto.getRandomValues(new Uint32Array(1))[0]>>>1;room.mode=mode==='hands'?'hands':'tap';room.list=drops(room.seed,room.mode);room.max=best(room.list);room.game++;room.deck??=shuffle(STATEMENTS);room.qs=pick(room.deck,room.game);room.qi=0;room.phase='intro';room.start=now;room.end=now+INTRO*1000}
 export function tick(room,now){
   if(room.phase==='faces'){const on=[...room.players.values()].filter(p=>now-p.seen<AWAY);if(on.length&&on.every(p=>p.faces>=FACES.length))room.end=Math.min(room.end,now+1500)}
   while(now>=room.end){const t=room.end;room.start=t;
@@ -40,7 +40,7 @@ export function answer(room,pid,{game,i,a},now){
 export function view(room,pid,now){
   tick(room,now);const me=room.players.get(pid);if(me)me.seen=now;
   const all=[...room.players.values()].sort((a,b)=>total(b)-total(a)||a.id-b.id),pub=p=>({id:p.id,name:p.name,fruit:p.fruit,pic:p.tok||null,score:total(p),rank:1+all.filter(q=>total(q)>total(p)).length,me:p.pid===pid});
-  const o={code:room.code,host:room.host===pid,phase:room.phase,game:room.game,count:all.length,left:room.end===Infinity?null:Math.max(0,room.end-now),you:me?{...pub(me),hits:me.hits,fruits:me.score,faces:me.faces,right:me.right}:null};
+  const o={code:room.code,host:room.host===pid,phase:room.phase,game:room.game,mode:room.mode||'tap',count:all.length,left:room.end===Infinity?null:Math.max(0,room.end-now),you:me?{...pub(me),hits:me.hits,fruits:me.score,faces:me.faces,right:me.right}:null};
   if(room.phase==='quiz'||room.phase==='qshow'){const q=room.qs[room.qi];o.q={i:room.qi,n:QUIZ,text:q.text,mine:me?.ans??null,...(room.phase==='qshow'&&{ok:q.ok,why:q.why})}}
   if(room.phase==='lobby')o.board=[...room.players.values()].slice(-24).map(pub);
   else if(room.phase==='final')o.board=all.slice(0,10).map(pub);

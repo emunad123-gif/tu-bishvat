@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';import * as G from './game.js';import {drops,best,SPECIES,OTHERS,PLAY} from './drops.js';import {FACES,matches} from './faces.js';import {QUIZ,STATEMENTS} from './statements.js';
 assert.equal(STATEMENTS.filter(s=>s.ok).length,QUIZ);assert.equal(STATEMENTS.length,QUIZ*2);
 for(let s=0;s<300;s++){const d=drops(s);assert.ok(d.length>120);assert.ok(d.every(x=>x.t+x.dur<=PLAY*1000));assert.ok(d.every((x,i)=>!i||x.lane!==d[i-1].lane));const g=d.filter(x=>x.good).length/d.length;assert.ok(g>.35&&g<.75,g)}
+for(let s=0;s<300;s++){const d=drops(s,'hands');assert.ok(d.length>50&&d.length<90,d.length);assert.ok(d.every((x,i)=>x.lane<3&&x.t+x.dur<=PLAY*1000&&(!i||x.lane!==d[i-1].lane)));assert.ok(best(d)>=150)}
 assert.deepEqual(drops(7),drops(7));assert.ok(!OTHERS.some(x=>SPECIES.includes(x)));
 let now=1e6;const r=G.makeRoom('123456',now);for(let i=0;i<14;i++)G.join(r,'p'+i,{name:'n'+i,fruit:'תאנה',tok:i?undefined:'abcdefghijklmnop'},now);
 assert.throws(()=>G.start(r,'p1',now));G.start(r,'p0',now);const g=r.game;
@@ -30,3 +31,4 @@ const z=G.makeRoom('1',now);G.join(z,'a',{name:'a',fruit:'x'},now);G.start(z,'a'
 const S={wheat:{pitch:25,roll:0,b:{eyeBlinkLeft:.18,eyeBlinkRight:.17}},barley:{pitch:0,roll:25,b:{}},grape:{pitch:0,roll:0,b:{mouthSmileLeft:.9,mouthSmileRight:.8}},fig:{pitch:0,roll:0,b:{eyeBlinkLeft:.8,eyeBlinkRight:.2}},pomegranate:{pitch:0,roll:0,b:{jawOpen:.8}},olive:{pitch:0,roll:0,b:{eyeBlinkLeft:.8,eyeBlinkRight:.8}},date:{pitch:0,roll:0,b:{},hands:true}};
 for(const f of FACES)for(const k in S)assert.equal(matches(f.id,S[k]),f.id===k,f.id+'/'+k);
 assert.deepEqual(FACES.map(f=>f.id),SPECIES);console.log('כל בדיקות החוקים עברו');
+{let n=1e6;const r=G.makeRoom('h',n);G.join(r,'a',{name:'a',fruit:'x'},n);G.start(r,'a',n,'hands');assert.equal(G.view(r,'a',n).mode,'hands');assert.deepEqual(r.list,drops(r.seed,'hands'));while(r.phase!=='final'){n=r.end;G.view(r,'a',n)}G.start(r,'a',n,'שטות');assert.equal(G.view(r,'a',n).mode,'tap');console.log('גרסת הידיים תקינה')}
