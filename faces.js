@@ -15,14 +15,14 @@ export function thumbOf(p,ar=1){
   const curled=[[8,6],[12,10],[16,14],[20,18]].filter(([tip,mid])=>d(tip,0)<d(mid,0)*1.08).length;
   const out=d(4,2)>size*.45&&d(4,5)>size*.45,k=(p[4].y-p[2].y)/d(4,2);
   return curled>=3&&out&&Math.abs(k)>.45?k<0?'up':'down':null}
-export function matches(id,s,n={pitch:0,roll:0}){
+export function matches(id,s,n={pitch:0,roll:0},e=1){ // e<1: מקלות, כשפרצוף לא נקלט זמן רב
   if(id==='date')return!!s.hands;if(!s.b)return false;
   const b=k=>s.b[k]||0,l=b('eyeBlinkLeft'),r=b('eyeBlinkRight'),smile=(b('mouthSmileLeft')+b('mouthSmileRight'))/2;
   switch(id){
-    case'wheat':return s.pitch-n.pitch>16;
-    case'barley':return Math.abs(s.roll-n.roll)>16;
-    case'grape':return smile>.78;
-    case'fig':return Math.max(l,r)>.36&&Math.min(l,r)<.32&&Math.abs(l-r)>.2;
-    case'pomegranate':return b('jawOpen')>.5;
-    case'olive':return l>.5&&r>.5;
+    case'wheat':return s.pitch-n.pitch>16*e;
+    case'barley':return Math.abs(s.roll-n.roll)>16*e;
+    case'grape':return smile>.78*e;
+    case'fig':return Math.max(l,r)>.36*e&&Math.min(l,r)<.32&&Math.abs(l-r)>.2*e;
+    case'pomegranate':return b('jawOpen')>.5*e;
+    case'olive':return l>.5*e&&r>.5*e;
   }return false}
