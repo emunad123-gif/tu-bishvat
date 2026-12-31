@@ -1,4 +1,4 @@
-// משפטי לייק / לייק הפוך. התשובה נשלחת לטלפונים רק אחרי שנגמר הזמן.
+// משפטי לייק / לייק הפוך. התשובה הנכונה נשלחת לטלפון רק אחרי שעונים.
 // כדי לשנות משפט פשוט עורכים כאן. ok:true = נכון.
 export const STATEMENTS=[
 {ok:true,text:'ט"ו בשבט הוא ראש השנה לאילנות.',why:'העץ מתחיל שנה חדשה של צמיחה.'},
@@ -17,7 +17,12 @@ export const STATEMENTS=[
 {ok:false,text:'כשקשה לנו, זה סימן שהמאמץ לא יצליח.',why:'קשיים הם חלק מהדרך, והם מגלים בנו כוחות.'},
 {ok:false,text:'ירק צריך יותר שנים מעץ עד שקוטפים אותו.',why:'ירק צומח בחודשים ספורים. עץ צריך שנים.'},
 {ok:false,text:'כל שבעת המינים גדלים על עצים.',why:'חיטה ושעורה הן דגנים שגדלים בשדה.'}];
-export const QUIZ=8;
+// שני משפטים שמופיעים בכל משחק: הראשון מעורבב בין השאר, והשני תמיד אחרון. any:true = כל תשובה מתקבלת.
+export const ALWAYS={ok:true,text:'ט"ו בשבט הוא יום שמחבר אותנו לארץ ישראל.',why:'חוגגים את הצמיחה ואת הפירות של ארץ ישראל.'};
+export const LAST={ok:true,any:true,text:'כשאת מתאמצת ונוטעת שורשים, בטוח יצליח לך בסוף.',why:'כנראה מתאים לך'};
+const DECK=8;export const QUIZ=DECK+2,ASK=12,Q_PTS=10,FAST_PTS=10;
+// ניקוד על מהירות: מלא בשתי השניות הראשונות, ויורד עד סוף הזמן
+export const speed=ms=>Math.round(FAST_PTS*Math.max(0,Math.min(1,1-(ms-2000)/(ASK*1000-2000))));
 // חצי נכונים וחצי לא, בסדר מעורבב. משחק חוזר באותו חדר מקבל את המשפטים האחרים.
-export function pick(deck,game){const o=((game-1)%2)*QUIZ/2,t=deck.filter(s=>s.ok).slice(o,o+QUIZ/2),f=deck.filter(s=>!s.ok).slice(o,o+QUIZ/2);return shuffle([...t,...f])}
+export function pick(deck,game){const o=((game-1)%2)*DECK/2,t=deck.filter(s=>s.ok).slice(o,o+DECK/2),f=deck.filter(s=>!s.ok).slice(o,o+DECK/2);return[...shuffle([...t,...f,ALWAYS]),LAST]}
 export function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}

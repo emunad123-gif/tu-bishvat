@@ -24,6 +24,7 @@ export async function load(){
       const p=pose.detectForVideo(v,time()).landmarks[0];if(!p)return{palms:[]};const w=Math.hypot((p[11].x-p[12].x)*ar,p[11].y-p[12].y);
       return{palms:[[15,17,19],[16,18,20]].filter(a=>p[a[0]].visibility>.7).map(a=>({x:(p[a[0]].x+p[a[1]].x+p[a[2]].x)/3,y:(p[a[0]].y+p[a[1]].y+p[a[2]].y)/3,r:w*.28})).filter(q=>q.x>0&&q.x<1&&q.y>0&&q.y<.9)}}
     if(kind==='thumb'){const r=thumb.recognizeForVideo(v,time()),g=r.gestures.map(x=>x[0]).filter(x=>x&&x.score>.5&&/^Thumb_/.test(x.categoryName)).sort((a,b)=>b.score-a.score)[0];return{thumb:g?g.categoryName==='Thumb_Up'?'up':'down':r.landmarks.map(p=>thumbOf(p,arOf(v))).find(Boolean)??null}}
+    if(kind==='pose')return pose?pose.detectForVideo(v,time()).landmarks[0]??null:undefined;
     if(kind==='hands'){if(!pose)return;const p=pose.detectForVideo(v,time()).landmarks[0];if(!p)return null;
       // יד אחת מספיקה, כי היד השנייה אולי מחזיקה את הטלפון. היד צריכה להיות מעל הפה
       const mouth=(p[9].y+p[10].y)/2;return{hands:[15,16].some(i=>p[i].visibility>.5&&p[i].y<mouth)}}
@@ -41,3 +42,11 @@ export function motion(){
       const old=prev;prev=cur;if(!old)return null;const on=cur.map((x,i)=>Math.abs(x-old[i])>24?1:0);for(const x of on)all+=x;
       if(all>on.length*.55)return null; // כל התמונה זזה: הטלפון עצמו זז או שהאור השתנה
       return(x,y,r)=>{const X=x*W,Y=y*H,q=r*W;let n=0,s=0;for(let j=Math.max(0,Math.ceil(Y-q));j<=Math.min(H-1,Y+q);j++)for(let i=Math.max(0,Math.ceil(X-q));i<=Math.min(W-1,X+q);i++)if((i-X)**2+(j-Y)**2<=q*q){n++;s+=on[j*W+i]}return n?s/n:0}}}}
+
+// למסך ההקרנה: שתי משתתפות באותה תמונה. מחזירה פונקציה (video) => עד שני שלדי גוף
+export async function loadTwo(){
+  if(globalThis.__testTwo)return globalThis.__testTwo;
+  const V=await import('./ai/vision_bundle.mjs'),base=new URL('ai',import.meta.url).href,files=await V.FilesetResolver.forVisionTasks(base);let last=0;const time=()=>last=Math.max(last+1,Math.round(performance.now()));
+  const im=new Image();im.src=base+'/check.jpg';await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');
+  for(const delegate of['GPU','CPU'])try{const x=await V.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:base+'/pose_landmarker_lite.task',delegate},runningMode:'VIDEO',numPoses:2});
+    g.drawImage(im,0,0);let ok=0;for(let i=0;i<3;i++)ok+=x.detectForVideo(c,time()).landmarks.length;if(!ok&&delegate==='GPU'){x.close();continue}g.fillRect(0,0,c.width,c.height);for(let i=0;i<4;i++)x.detectForVideo(c,time());return v=>x.detectForVideo(v,time()).landmarks}catch(e){if(delegate==='CPU')throw e}}
