@@ -15,5 +15,5 @@ export function hosting(room=G.makeRoom('',Date.now()),code=''){
     if(Object.hasOwn(OPS,b.do)){if(far)throw Error('רק המפעילה יכולה לנהל את המשחק');OPS[b.do](room,pid,...(['start','duel'].includes(b.do)?[b,now]:[now]));saved=0}
     else if(b.do==='join'){const name=clean(b.name,18);if(!name)throw Error('צריך לכתוב שם');const tok=b.tok===undefined?undefined:/^[\w-]{16}$/.test(b.tok||'')?b.tok:null;G.join(room,pid,{name,fruit:clean(b.fruit,20),tok},now);saved=0}
     if(!room.players.has(pid)&&room.screen!==pid)throw Object.assign(Error('צריך להצטרף למשחק'),{gone:true});
-    if(b.do==='score')G.score(room,pid,b,now);if(b.do==='answer')G.answer(room,pid,b,now);if(b.do==='face')G.face(room,pid,b,now);if(b.do==='grow')G.grow(room,pid,b,now);
+    if(b.do==='score')G.score(room,pid,b,now);if(b.do==='answer')G.answer(room,pid,b,now);if(b.do==='face')G.face(room,pid,b,now);if(b.do==='walk')G.walk(room,pid,b,now);
     const v=G.view(room,pid,now);save();return v}}

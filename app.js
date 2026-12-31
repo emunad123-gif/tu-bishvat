@@ -1,5 +1,5 @@
 import {drops,GOOD,BAD,PLAY,LANES} from './drops.js';import {FACES,FACE_PTS,FACE_TIME,matches} from './faces.js';import {load,motion} from './detector.js';
-import {join as connect,token,plain,codeOf} from './net.js';import {hosting,restore,forget} from './host.js';import {ASK,Q_PTS,FAST_PTS} from './statements.js';import {makeScreen} from './screen.js';import {TREE,MOVES,STEP_PTS,BONUS,tracker,pose,draw,lineAt,loadPoses} from './tree.js';
+import {join as connect,token,plain,codeOf} from './net.js';import {hosting,restore,forget} from './host.js';import {ASK,Q_PTS,FAST_PTS} from './statements.js';import {makeScreen} from './screen.js';import {WALK,STEPS,BONUS,SLIP,GRACE,lights,lightAt,walker} from './walk.js';
 const HE={wheat:'חיטה',barley:'שעורה',grape:'גפן',fig:'תאנה',pomegranate:'רימון',olive:'זית',date:'תמר',apple:'תפוח',orange:'תפוז',carob:'חרוב',banana:'בננה',lemon:'לימון',strawberry:'תות',pear:'אגס',watermelon:'אבטיח',pineapple:'אננס',cherry:'דובדבן',kiwi:'קיווי'};
 const ICON={...Object.fromEntries(Object.entries(HE).map(([k,v])=>[v,k])),ענבים:'grape'};
 const SPECIES=['wheat','barley','grape','fig','pomegranate','olive','date'];
@@ -16,7 +16,7 @@ let code=get('code'),group=get('group')||'',name=get('name')||'',fruit=get('frui
 const now=()=>performance.now(),img=(i,c)=>$('img',{src:`img/${i}.png`,alt:HE[i]||'',class:c,draggable:'false'});
 
 async function act(o){
-  const n=++seq,j=await net.call({pid,...o},['face','answer','grow'].includes(o.do)?3:o.do==='join'?2:1);
+  const n=++seq,j=await net.call({pid,...o},['face','answer'].includes(o.do)?3:o.do==='join'?2:1);
   if(n>shown){shown=n;S=j;endAt=j.left==null?0:now()+j.left;render()}return j}
 // פתיחת הקשר: המכשיר של המפעילה מנהל את המשחק, וכל השאר מתחברות אליו לפי שם הקבוצה
 async function link(host,room){net?.close();isHost=host;net=await connect({secret:code,host:host?hosting(room||undefined,code):null,onpic:(k,u)=>document.querySelectorAll(`[data-tok="${k}"]`).forEach(e=>{e.src=u})});keep('code',code);keep('group',group);history.replaceState(null,'',tag());history.pushState(null,'',tag());awake()}
@@ -90,8 +90,8 @@ function step(){
   requestAnimationFrame(step);if(!S)return;if(S.screen)return scr.step(S);const left=Math.max(0,endAt-now());
   if(S.phase==='faces'&&ui.t){const s=Math.ceil(left/1000);ui.t.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');ui.b.style.width=left/FACE_TIME/10+'%'}
   if(S.phase==='quiz'&&ui.t&&!Q.busy){const l=Math.max(0,ASK*1000-(now()-Q.at));ui.t.textContent=Math.ceil(l/1000);ui.b.style.width=l/ASK/10+'%'}
-  if(S.phase==='tree'&&ui.t){const s=Math.ceil(left/1000);ui.t.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');ui.b.style.width=left/TREE/10+'%';if(ui.d)draw(ui.d.getContext('2d'),520,760,MOVES[T.n],now())}
-  if(['intro','fintro','qintro','tintro'].includes(S.phase)&&ui.n){const n=Math.ceil(left/1000),x=n>5?'עוד רגע…':String(n||'');if(ui.n.textContent!==x)ui.n.textContent=x}
+  if(S.phase==='walk'&&ui.t)road(left);
+  if(['intro','fintro','qintro','wintro'].includes(S.phase)&&ui.n){const n=Math.ceil(left/1000),x=n>5?'עוד רגע…':String(n||'');if(ui.n.textContent!==x)ui.n.textContent=x}
   if(S.phase!=='play'||!R||!ui.sky?.isConnected)return;
   const t=now()-R.t0,H=ui.sky.clientHeight,W=ui.sky.clientWidth,L=LANES,sz=Math.min(112,W/L);R.sz=sz;
   if(ui.w){const x=live()?'':'מפעילות את המצלמה…';if(!camErr&&ui.w.textContent!==x)ui.w.textContent=x}
@@ -140,26 +140,32 @@ async function vote(a){
 function qshow(){const m=S.miss||[];put($('div',{class:'card d c'},$('h1',{},m.length?'כדאי לזכור':'צדקת בכל המשפטים!')),
   m.length?m.map(q=>$('div',{class:'card'},$('p',{},$('b',{},(q.ok?'👍 ':'👎 ')+q.text)),$('p',{class:'sm'},q.why))):[$('div',{class:'sp1'}),img('pomegranate','mid')],$('div',{class:'sp1'}));scrollTo(0,0)}
 
-// השלב הרביעי: עוזרות לעץ לצמוח, בתנועות שמחקות את הדמות שעל המסך
-let T={},body={};
-function tintro(){prep();camera();loadPoses();T={};body={};put(camErr&&blocked(),$('div',{class:'card d c'},$('h1',{},'עוזרות לעץ לצמוח!')),img('grow-tree','mid'),
-  $('div',{class:'card c'},$('p',{},$('b',{},'מחקות את התנועות שעל המסך, מהזריעה ועד הקטיף.')),$('p',{},'כל תנועה מגדילה את העץ שלך. מי שמשלימה את העץ ראשונה, מנצחת!'),$('p',{},$('b',{},`${STEP_PTS} נקודות לכל תנועה, ועוד ${BONUS[0]} למי שמסיימת ראשונה`))),
-  $('p',{class:'card g c'},'משעינות את הטלפון ומתרחקות שני צעדים, כך שרואים את כל הגוף. לפנות קצת מקום מסביב!'),ui.f=$('p',{class:'c'},''),$('p',{class:'sm c'},'המצלמה פועלת רק בטלפון שלך. שום תמונה לא נשלחת.'),ui.n=$('p',{class:'count c'}))}
-const grown=(k,c)=>{const n=k/MOVES.length;if(!k)return $('span',{class:c});const e=$('img',{src:`img/grow-${n<.6?'seed':n<.85?'sapling':'tree'}.png`,alt:'',class:c});e.style.height=(c.includes('full')?92:n<.6?34+n*50:n<.85?50+n*30:98)+'%';return e};
-function race(){const f=S.first,l=S.lead;const x=f?(f.me?'סיימת ראשונה!':`${f.name} סיימה ראשונה! ממשיכות עד הסוף`):l?(l.me?'את מובילה!':`מובילה: ${l.name}, ${l.n} מתוך ${MOVES.length}`):'מי תשלים את העץ ראשונה?';if(ui.m&&ui.m.textContent!==x)ui.m.textContent=x}
-function tree(){
-  prep();camera();const n=S.you.grow,m=MOVES[n];if(T.game!==S.game||T.n!==n)T={game:S.game,n,at:now(),tr:m&&tracker(m,body),k:0};
-  const top=[$('div',{class:'top'},$('div',{class:'dots','aria-label':`${n} מתוך ${MOVES.length}`},MOVES.map((x,i)=>$('i',{class:i<n?'on':i===n?'cur':''}))),$('span',{class:'score'},S.you.score),ui.t=$('span',{class:'timer'})),$('div',{class:'bar'},ui.b=$('i'))];
-  if(!m){put(top,$('div',{class:'card d c'},$('h1',{},'העץ שלך שלם!'),$('p',{},'מחכות לשאר…')),$('div',{class:'stage growth'},grown(n,'plant full')),ui.m=$('p',{class:'c rank'}));return race()}
-  put(top,$('div',{class:'card d c'},$('h1',{},m.act),$('p',{},m.tip)),$('div',{class:'stage growth'},ui.d=$('canvas',{class:'demo',width:520,height:760}),$('div',{class:'mirror'},stream&&video,ui.l=$('i',{class:'over',hidden:true})),$('div',{class:'soil'},grown(n,'plant'))),camErr?blocked():ui.f=$('p',{class:'sm c rank'}),$('div',{class:'hold'},ui.h=$('i')),ui.m=$('p',{class:'c rank'}));resume();race()}
-async function grew(){if(T.sent)return;T.sent=true;const n=T.n;navigator.vibrate?.(30);app.querySelector('.stage')?.append($('div',{class:'yes'},'+'+STEP_PTS));setTimeout(async()=>{try{await act({do:'grow',game:S.game,n:n+1})}catch{}if(T.n===n){T.sent=false;app.querySelector('.yes')?.remove()}},450)}
-function growWatch(){
-  if(!T.tr||T.sent||!det||!live())return;const t=now(),p=det(video,'pose'),x=p?'':p===null?'לא רואים אותך. להתרחק קצת מהמצלמה':'טוענות את זיהוי התנועה…';if(ui.f&&ui.f.textContent!==x)ui.f.textContent=x;
-  if(!p)return;const q=pose(p,video.videoWidth/video.videoHeight);if(!q.hips&&ui.f)ui.f.textContent='להתרחק עוד קצת, כך שרואים את כל הגוף';if(t-T.at<500)return;
-  T.k=T.tr(q,t,t-T.at>12000?.65:1);
-  // הקו נשאר בגובה הקבוע מעל הראש, ולא עולה עם הקפיצה
-  if(ui.l&&MOVES[T.n].line&&body.len){T.nose??=q.nose;if(Math.abs(q.y-body.stand)<.06*body.len)T.nose+=(q.nose-T.nose)*.2;const H=ui.l.parentNode.clientHeight,W=ui.l.parentNode.clientWidth,k=Math.max(W/video.videoWidth,H/video.videoHeight)*video.videoHeight;ui.l.hidden=false;ui.l.style.top=Math.max(4,H/2+(lineAt(body,T.nose)-.5)*k)+'px'}
-if(ui.h)ui.h.style.width=T.k*100+'%';if(T.k>=1)grew()}
+// המשחק הרביעי: עולות לירושלים עם הביכורים. רצות במקום, וקופאות ב"עצירה"
+let W={};
+const girl=(k,c='')=>$('img',{class:'girl '+c,src:`img/bikkurim-${k}.png`,alt:''}),runner=(c='')=>$('span',{class:'runner '+c},girl('run1','a'),girl('run2','b'),girl('still','s'));
+function wintro(){prep();camera();W={};put(camErr&&blocked(),$('div',{class:'card d c'},$('h1',{},'עולות עם הביכורים!')),img('jerusalem','mid low'),
+  $('div',{class:'thumbs'},$('figure',{class:'up'},runner('go'),'ירוק: רצות במקום'),$('figure',{class:'down'},runner(),'אדום: קופאות!')),
+  $('div',{class:'card c'},$('p',{},$('b',{},'את הביכורים, הפירות הראשונים משבעת המינים, העלו לירושלים בסל.')),$('p',{},`כל צעד מקרב אותך ומוסיף נקודה. מי שזזה ב"עצירה" חוזרת ${SLIP} צעדים אחורה. הראשונה שמגיעה מקבלת עוד ${BONUS[0]} נקודות.`)),
+  $('p',{class:'card g c'},'משעינות את הטלפון ומתרחקות שני צעדים, כך שרואים אתכן מהברכיים ומעלה.'),$('p',{class:'sm c'},'המצלמה פועלת רק בטלפון שלך. שום תמונה לא נשלחת.'),ui.n=$('p',{class:'count c'}))}
+function walk(){
+  prep();camera();if(W.game!==S.game)W={game:S.game,n:S.you.walk,base:S.you.score-S.you.walk,list:lights(S.seed),track:walker(),slip:0,seen:now(),done:S.you.walk>=STEPS};
+  put($('div',{class:'top'},ui.s=$('span',{class:'score'},S.you.score),$('b',{},'עולות לירושלים'),ui.t=$('span',{class:'timer'})),$('div',{class:'bar'},ui.b=$('i')),
+    ui.sign=$('div',{class:'card d c sign'},ui.a=$('h1',{},'מוכנות…')),ui.st=$('div',{class:'stage quiz walk'},camErr?blocked():stream?video:$('p',{class:'c'},'מפעילות את המצלמה…'),ui.f=$('p',{class:'lost',hidden:true},'לא רואים אותך. להתרחק קצת מהמצלמה')),
+    $('div',{class:'road'},img('jerusalem','city'),ui.g=runner()),ui.m=$('p',{class:'c rank'}));resume();lead()}
+function lead(){const f=S.first,l=S.lead,x=f?(f.me?'הגעת ראשונה!':`${f.name} הגיעה ראשונה! ממשיכות עד הסוף`):l?(l.me?'את מובילה!':`מובילה: ${l.name}`):'מי תגיע ראשונה?';if(ui.m&&ui.m.textContent!==x)ui.m.textContent=x}
+// הדרך והתמרור
+function road(left){
+  const t=WALK*1000-left,L=lightAt(W.list,t),next=W.list.find(x=>x.t>t);W.go=L.go;W.on=t-L.t;ui.t.textContent=Math.ceil(left/1000);ui.b.style.width=left/WALK/10+'%';
+  const x=W.done?'הגעת לירושלים!':L.go?'רצות במקום!':'עצירה!';if(ui.a.textContent!==x){ui.a.textContent=x;ui.sign.classList.toggle('stop',!L.go&&!W.done);if(!L.go&&!W.done)navigator.vibrate?.(80)}
+  ui.g.classList.toggle('go',L.go&&!W.done&&now()-(W.moved||0)<700);ui.g.style.insetInlineStart=`calc(${W.n/STEPS} * (100% - 150px))`;const s=String(W.done?Math.max(S.you.score,W.base+STEPS):W.base+W.n);if(ui.s.textContent!==s)ui.s.textContent=s}
+function walkWatch(){
+  if(!det||!live()||W.done||!ui.st)return;const t=now(),p=det(video,'pose');if(p===undefined)return;if(!p){ui.f.hidden=t-W.seen<900;return}W.seen=t;ui.f.hidden=true;
+  const q=W.track(p,video.videoWidth/video.videoHeight,t);
+  if(W.go){if(q.step&&W.on>150){W.n=Math.min(STEPS,W.n+1);W.moved=t;if(W.n>=STEPS){W.done=true;navigator.vibrate?.([40,40,40]);ui.st.append($('div',{class:'yes he'},'הגעת!'));send()}}}
+  // בעצירה: אחרי רגע של חסד, מי שזזה חוזרת אחורה
+  else if(W.on>GRACE&&q.move>.17&&t-W.slip>1200){W.slip=t;W.n=Math.max(0,W.n-SLIP);const e=$('span',{class:'pop no mid4',dir:'ltr'},'−'+SLIP);ui.st.append(e);setTimeout(()=>e.remove(),750);ui.st.classList.remove('shake');void ui.st.offsetWidth;ui.st.classList.add('shake');navigator.vibrate?.([40,40,40])}
+  if(t-(W.sent||0)>1500&&W.n!==W.last)send()}
+function send(){W.sent=now();W.last=W.n;act({do:'walk',game:W.game,n:W.n}).catch(()=>{W.last=null})}
 // תפיסה: בודקים את כל המסלול שהיד עברה מאז המדידה הקודמת, כדי שגם תנועה מהירה תיתפס
 function grab(){
   const W=ui.sky.clientWidth,H=ui.sky.clientHeight,vw=video.videoWidth,vh=video.videoHeight,k=Math.max(W/vw,H/vh);
@@ -175,9 +181,7 @@ function watch(){
   if(S?.screen){scr.watch(S);return setTimeout(watch,S.phase==='duel'?30:400)}
   const air=S?.phase==='play'&&ui.p&&ui.sky?.isConnected&&live();if(air)try{grab()}catch(e){console.warn(String(e))}
   if(S?.phase==='lobby'&&ui.c&&live()&&!seen){if(det)try{ui.k=det(video,'catch').palms.length?(ui.k||0)+1:0;seen=ui.k>1}catch{}const x=seen?SEEN:det?'מרימות יד מול המצלמה, לבדיקה':'טוענות את זיהוי התנועה…';if(ui.c.textContent!==x)ui.c.textContent=x}
-  // כבר בהוראות לומדים איך היא עומדת, כדי שהתנועה הראשונה תיקלט
-  if(S?.phase==='tintro'&&det&&live())try{const p=det(video,'pose');T.prime??=tracker(MOVES[2],body);if(p){const q=pose(p,video.videoWidth/video.videoHeight);T.prime(q,now());T.seen=q.hips}if(ui.f){const x=p&&T.seen?'רואים את כל הגוף. מוכנות!':'להתרחק מהטלפון, עד שרואים את כל הגוף';if(ui.f.textContent!==x)ui.f.textContent=x}}catch{}
-  if(S?.phase==='tree')try{growWatch()}catch(e){console.warn(String(e))}
+  if(S?.phase==='walk')try{walkWatch()}catch(e){console.warn(String(e))}
   if(S?.phase==='quiz'&&ui.h&&!Q.busy){const t=now();let g=null;
     if(det&&stream&&video.videoWidth)try{g=det(video,'thumb')?.thumb??null}catch{}
     // היד מהמשפט הקודם עוד באוויר: סופרים תשובה רק אחרי שהיא ירדה, או אחרי זמן מספיק לקרוא
@@ -188,14 +192,14 @@ function watch(){
     if(det&&stream&&!F.sent&&video.videoWidth)try{const s=det(video,FACES[F.n].id==='date'?'hands':'face');if(ui.f){const x=s?'':s===null?'לא רואים אותך. להתקרב למצלמה':'טוענות את זיהוי הפרצופים…';if(ui.f.textContent!==x)ui.f.textContent=x}if(s){if(s.b){F.rest??={pitch:s.pitch,roll:s.roll};F.rest.pitch=Math.min(F.rest.pitch,s.pitch)}
       if(matches(FACES[F.n].id,s,F.rest,t-F.at>20000?.75:1)&&t-F.at>700){F.up??=t;if(t-F.up>450)did()}else F.up=null;
       if(ui.h)ui.h.firstChild.style.width=F.up?Math.min(100,(t-F.up)/4.5)+'%':'0'}}catch{}}
-  setTimeout(watch,air||S?.phase==='tree'?40:S?.phase==='lobby'?300:90)}
+  setTimeout(watch,air||S?.phase==='walk'?40:S?.phase==='lobby'?300:90)}
 watch();
 
 function row(p){return $('li',{class:p.me?'me':''},$('b',{},p.rank),face(p),$('span',{class:'n'},p.name,$('small',{},p.fruit)),$('b',{},p.score))}
 const podium=S=>{const top=S.board.slice(0,3),rest=S.board.slice(3);return[$('ol',{class:'podium n'+top.length},top.map((p,i)=>$('li',{class:'p'+(i+1)+(p.me?' me':'')},face(p,'pod'),$('b',{class:'nm'},p.name),$('small',{},p.fruit),$('div',{class:'step'},$('b',{},p.rank),$('span',{},p.score+' נק׳'))))),rest.length>0&&$('ol',{class:'board',start:4},rest.map(row))]};
 const contests=S=>S.duelists?.length>0&&[$('h2',{},'התחרויות מול המסך'),$('ol',{class:'board'},S.duelists.map((p,i,a)=>$('li',{class:p.me?'me':''},$('b',{},1+a.filter(q=>q.duel>p.duel).length),face(p),$('span',{class:'n'},p.name),$('b',{},p.duel)))),$('p',{class:'sm c'},'הנקודות האלה כבר כלולות בניקוד הכללי.')];
 function final(){
-  const y=S.you,did=y?[y.right&&'צדקת ב'+(y.right>1?`-${y.right} משפטים`:'משפט אחד'),y.faces&&'עשית '+(y.faces>1?`${y.faces} פרצופים`:'פרצוף אחד'),y.hits&&'אספת '+(y.hits>1?`${y.hits} פירות`:'פרי אחד'),y.grow&&(y.grow===MOVES.length?'הצמחת עץ שלם':`הצמחת ${y.grow} מתוך ${MOVES.length} חלקים של העץ`)].filter(Boolean):[];
+  const y=S.you,did=y?[y.right&&'צדקת ב'+(y.right>1?`-${y.right} משפטים`:'משפט אחד'),y.faces&&'עשית '+(y.faces>1?`${y.faces} פרצופים`:'פרצוף אחד'),y.hits&&'אספת '+(y.hits>1?`${y.hits} פירות`:'פרי אחד'),y.walk&&(y.walk>=STEPS?'הגעת עם הביכורים עד ירושלים':`עלית ${y.walk} צעדים לירושלים`)].filter(Boolean):[];
   put($('div',{class:'card d c'},$('h1',{},'לוח המנצחות')),podium(S),
     y&&!S.board.some(p=>p.me)&&[$('p',{class:'sm c'},'המקום שלך'),$('ol',{class:'board'},row(y))],
     did.length>0&&$('p',{class:'card c'},`${y.name}, במשחק האחרון ${did.length>1?did.slice(0,-1).join(', ')+' ו'+did.at(-1):did[0]}. המאמץ שלך נשא פרי!`),
@@ -204,14 +208,14 @@ function final(){
 function onscreen(){const d=S.duel,me=d.two.findIndex(p=>p.me),p=S.phase;put($('div',{class:'top'},$('span',{class:'score'},S.you.score),$('b',{},`תחרות ${d.round} מתוך ${d.of}`)),$('div',{class:'sp1'}),
   $('div',{class:'card d c'},$('h1',{},p==='dres'?(d.pts[0]===d.pts[1]?'תיקו!':`${d.two[d.pts[0]>d.pts[1]?0:1].name} ניצחה!`):me>=0?'תורך! לגשת למסך':d.kind==='top'?'שתי המובילות מתחרות!':'ההגרלה בחרה!')),
   $('div',{class:'two mid2'},d.two.map((x,i)=>$('div',{class:'who'},face(x,'pod'),$('b',{},x.name),p!=='dpick'&&$('span',{class:'score'},d.pts[i])))),$('p',{class:'c'},p==='dres'?'הנקודות נוספו גם לניקוד הכללי.':me>=0?'עומדות זו לצד זו מול המצלמה, ועושות מה שהמסך אומר.':'מסתכלות על המסך הגדול ומעודדות!'),$('div',{class:'sp1'}))}
-const scr=makeScreen({$,put,face,video,act,blocked,podium,contests,leave,left:()=>Math.max(0,endAt-now()),now,again:()=>{camErr=false;key='';render()},info:()=>({group,url:HOME+tag(),home:HOME})});
+const scr=makeScreen({$,put,face,video,act,runner,STEPS,blocked,podium,contests,leave,left:()=>Math.max(0,endAt-now()),now,again:()=>{camErr=false;key='';render()},info:()=>({group,url:HOME+tag(),home:HOME})});
 function render(){
   app.classList.toggle('wide',!!S.screen);
   if(S.screen){if(stream&&!camPhase())camOff();const k='scr'+S.phase+S.game+(S.duel?.round||'')+(S.phase==='duel'||S.phase==='dpick'?'':JSON.stringify([S.count,S.board]))+camErr+!!stream;if(k===key)return;key=k;ui={};if(camPhase())camera();scr.render(S,camErr);resume();return}
-  const k=S.phase+S.game+(S.phase==='lobby'||S.phase==='final'?JSON.stringify([S.count,S.board,S.host,S.you]):S.phase==='faces'?S.you.faces:S.phase==='quiz'?S.you.asked:S.phase==='tree'?S.you.grow:S.duel?S.duel.round+'/'+S.duel.pts:'');if(stream&&!camPhase())camOff();
+  const k=S.phase+S.game+(S.phase==='lobby'||S.phase==='final'?JSON.stringify([S.count,S.board,S.host,S.you]):S.phase==='faces'?S.you.faces:S.phase==='quiz'?S.you.asked:S.duel?S.duel.round+'/'+S.duel.pts:'');if(stream&&!camPhase())camOff();
   if(S.phase==='play'&&k===key){R.t0+=(endAt-PLAY*1000-R.t0)*.1;ui.m.textContent=S.count>1?`מקום ${S.you.rank} מתוך ${S.count}`:'';return}
-  if(S.phase==='tree'&&k===key)race();if(k===key||(S.phase==='quiz'&&Q.busy))return;key=k;ui={};
-  ({dpick:onscreen,duel:onscreen,dres:onscreen,lobby,intro,play,fintro,faces,qintro,quiz,qshow,tintro,tree,tsettle:()=>put($('div',{class:'sp1'}),$('div',{class:'card d c'},$('h1',{},S.first?S.first.me?'הצמחת את העץ ראשונה!':S.first.name+' הצמיחה את העץ ראשונה!':'איזה עץ!'),$('p',{},'עוד רגע רואות את הניקוד…')),img('grow-tree','mid'),$('div',{class:'sp1'})),settle:()=>put($('div',{class:'sp1'}),$('div',{class:'card d c'},$('h1',{},'נגמר הזמן!'),$('p',{},'עוד רגע ממשיכות…')),img('pomegranate','mid'),$('div',{class:'sp1'})),final})[S.phase]()}
+  if(S.phase==='walk'&&k===key)lead();if(k===key||(S.phase==='quiz'&&Q.busy))return;key=k;ui={};
+  ({dpick:onscreen,duel:onscreen,dres:onscreen,lobby,intro,play,fintro,faces,qintro,quiz,qshow,wintro,walk,wsettle:()=>put($('div',{class:'sp1'}),$('div',{class:'card d c'},$('h1',{},S.first?S.first.me?'הגעת ראשונה לירושלים!':S.first.name+' הגיעה ראשונה לירושלים!':'איזו עלייה!'),$('p',{},'עוד רגע רואות את הניקוד…')),img('jerusalem','mid'),$('div',{class:'sp1'})),settle:()=>put($('div',{class:'sp1'}),$('div',{class:'card d c'},$('h1',{},'נגמר הזמן!'),$('p',{},'עוד רגע ממשיכות…')),img('pomegranate','mid'),$('div',{class:'sp1'})),final})[S.phase]()}
 (async function poll(){
   if(code&&S&&net)try{const p=S.phase;await act(R&&R.game===S.game&&(p==='play'||p==='settle')?{do:'score',game:R.game,score:R.score,hits:R.hits}:{do:'poll'})}catch(e){if(e.gone)leave('המשחק הזה הסתיים.')}
   const l=endAt?endAt-now():9e9;setTimeout(poll,S?.phase==='final'?4000:Math.max(120,Math.min(isHost?1000:2200+Math.random()*600,l+60+(isHost?0:Math.random()*250))))})();
